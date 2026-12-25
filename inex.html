@@ -1,1 +1,2694 @@
-.
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Money Tracker V2</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Theme & layout design tokens */
+    :root {
+      --bg-main: #0a0d0c;
+      --bg-card: #121716;
+      --bg-elevated: #181f1d;
+      --border-color: #1f2826;
+      --text-main: #f3f6f5;
+      --text-muted: #7c8b87;
+      --accent: #00e676;
+      --card-pad: clamp(0.65rem, 1.4vw, 1.05rem) clamp(0.85rem, 1.8vw, 1.15rem);
+      --icon-size: clamp(2.4rem, 4.5vw, 3.1rem);
+      --shell-pad-x: clamp(1rem, 3.2vw, 2.5rem);
+      --shell-pad-top: clamp(1.15rem, 3vh, 2.25rem);
+    }
+
+    body[data-theme="oled"] {
+      --bg-main: #000000;
+      --bg-card: #0b0d0c;
+      --bg-elevated: #131715;
+      --border-color: #1c2220;
+    }
+
+    body[data-theme="slate"] {
+      --bg-main: #0b1120;
+      --bg-card: #131c31;
+      --bg-elevated: #1a2540;
+      --border-color: #24324f;
+      --text-muted: #8b9bb4;
+    }
+
+    body[data-density="compact"] {
+      --card-pad: clamp(0.5rem, 1vw, 0.72rem) clamp(0.7rem, 1.4vw, 0.92rem);
+      --icon-size: clamp(2.05rem, 3.6vw, 2.5rem);
+    }
+
+    html {
+      font-size: clamp(14px, 0.2vw + 13.5px, 17px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #total-balance {
+      font-size: clamp(2.1rem, 5.5vw, 3.65rem);
+      line-height: 1.05;
+    }
+
+    /* Mobile-first shell & navigation */
+    .desktop-sidebar {
+      display: none;
+    }
+
+    .app-shell {
+      width: 100%;
+      min-height: 100vh;
+      position: relative;
+      background-color: var(--bg-main);
+      padding-bottom: 100px;
+    }
+
+    .home-ambient {
+      background:
+        radial-gradient(120% 85% at 25% 0%, var(--ambient-glow) 0%, transparent 65%),
+        radial-gradient(90% 70% at 85% 10%, rgba(0, 120, 70, 0.12) 0%, transparent 60%);
+    }
+
+    .card-surface {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 1.15rem;
+      transition: transform 0.12s ease, border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .card-interactive {
+      cursor: pointer;
+    }
+
+    .card-interactive:hover {
+      border-color: rgba(255, 255, 255, 0.18);
+    }
+
+    .card-interactive:active {
+      transform: scale(0.985);
+      border-color: var(--accent);
+    }
+
+    .tx-card {
+      padding: var(--card-pad);
+    }
+
+    .tx-icon {
+      width: var(--icon-size);
+      height: var(--icon-size);
+      border-radius: 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: clamp(1.1rem, 2.2vw, 1.45rem);
+    }
+
+    body[data-density="compact"] .tx-icon {
+      font-size: clamp(0.95rem, 1.8vw, 1.15rem);
+      border-radius: 0.7rem;
+    }
+
+    .accent-text { color: var(--accent); }
+    .accent-bg { background-color: var(--accent); color: #05140c; }
+    .accent-soft-bg { background-color: var(--accent-soft); color: var(--accent); }
+    .expense-text { color: var(--expense); }
+    .expense-soft-bg { background-color: var(--expense-soft); color: var(--expense); }
+
+    .fab-plus {
+      background: linear-gradient(145deg, var(--accent), var(--accent-dark));
+      color: #04130b;
+      box-shadow: 0 8px 26px var(--accent-glow), 0 0 18px var(--accent-soft);
+      transition: transform 0.15s ease, box-shadow 0.2s ease;
+    }
+    .fab-plus:active { transform: scale(0.92); }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(10, 13, 12, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border-color);
+      z-index: 40;
+      padding: 0.55rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
+    }
+    body[data-theme="oled"] .bottom-nav { background: rgba(0, 0, 0, 0.95); }
+    body[data-theme="slate"] .bottom-nav { background: rgba(11, 17, 32, 0.95); }
+
+    /* Form controls & segmented selectors */
+    .app-input {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      border-radius: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s ease;
+      color-scheme: dark;
+    }
+    .app-input:focus { border-color: var(--accent); }
+
+    .cat-btn, .curr-btn {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .cat-btn { border-radius: 1rem; }
+    .curr-btn { border-radius: 0.9rem; }
+    .cat-btn.active, .curr-btn.active {
+      border-color: var(--accent);
+      background-color: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    #new-category-grid,
+    #edit-category-grid {
+      grid-template-columns: repeat(auto-fit, minmax(102px, 1fr));
+    }
+
+    /* Modal sheets & backdrops */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      z-index: 60;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: min(480px, 96vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background-color: var(--bg-main);
+      border-top: 1px solid var(--border-color);
+      border-radius: 1.65rem 1.65rem 0 0;
+      padding: 1.25rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+      transform: translateY(100%);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .modal-backdrop.open .modal-sheet {
+      transform: translateY(0);
+    }
+
+    /* Desktop enhancements (>= 768px) */
+    @media (min-width: 768px) {
+      .desktop-sidebar {
+        display: flex;
+        flex-direction: column;
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 260px;
+        background-color: var(--bg-card);
+        border-right: 1px solid var(--border-color);
+        padding: 1.5rem 1.15rem;
+        z-index: 40;
+      }
+
+      .app-shell {
+        max-width: min(1280px, calc(100vw - 260px));
+        margin-left: 260px;
+        margin-right: auto;
+        padding-bottom: 3.5rem;
+      }
+
+      .bottom-nav {
+        display: none !important;
+      }
+
+      .modal-backdrop {
+        align-items: center;
+      }
+
+      .modal-sheet {
+        max-width: min(540px, 92vw);
+        border-radius: 1.5rem;
+        border: 1px solid var(--border-color);
+        transform: scale(0.96);
+        opacity: 0;
+        transition: transform 0.2s ease, opacity 0.2s ease;
+      }
+
+      .modal-backdrop.open .modal-sheet {
+        transform: scale(1);
+        opacity: 1;
+      }
+
+      .card-interactive:hover {
+        border-color: var(--accent);
+        background-color: var(--bg-elevated);
+      }
+    }
+
+    @media (min-width: 1440px) {
+      .desktop-sidebar {
+        width: 280px;
+      }
+
+      .app-shell {
+        max-width: min(1560px, calc(100vw - 280px));
+        margin-left: 280px;
+      }
+    }
+
+    /* Switch toggle & toast */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 46px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-color);
+      transition: 0.2s;
+      border-radius: 999px;
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: var(--text-muted);
+      transition: 0.2s;
+      border-radius: 50%;
+    }
+    input:checked + .slider {
+      background-color: var(--accent-soft);
+      border-color: var(--accent);
+    }
+    input:checked + .slider:before {
+      transform: translateX(20px);
+      background-color: var(--accent);
+    }
+
+    #toast {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-90px);
+      background: var(--bg-elevated);
+      border: 1px solid var(--accent);
+      color: var(--text-main);
+      padding: 0.65rem 1.2rem;
+      border-radius: 1rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      z-index: 100;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+      width: fit-content;
+      max-width: calc(100vw - 2rem);
+      white-space: normal;
+      word-break: break-word;
+      text-align: center;
+      line-height: 1.35;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body data-theme="midnight" data-density="comfortable">
+
+  <!-- Toast Banner -->
+  <div id="toast">Saved</div>
+
+  <!-- Desktop Sidebar -->
+  <aside class="desktop-sidebar">
+    <div class="flex items-center gap-2.5 px-2 mb-7">
+      <div class="w-9 h-9 rounded-xl accent-bg flex items-center justify-center font-extrabold text-base shadow-md">$</div>
+      <div>
+        <div class="text-base font-extrabold tracking-tight leading-none">Money Tracker <span class="accent-text">V2</span></div>
+        <div id="sidebar-mode-badge" class="text-[11px] font-medium mt-1" style="color: var(--text-muted);">Local Storage</div>
+      </div>
+    </div>
+
+    <div class="space-y-1.5 flex-1">
+      <button type="button" data-action="switch-tab" data-tab="home" id="side-nav-home" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold accent-soft-bg transition-colors">
+        <span>🏠</span>
+        <span>Home</span>
+      </button>
+      <button type="button" data-action="switch-tab" data-tab="new" id="side-nav-new" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors" style="color: var(--text-muted);">
+        <span>➕</span>
+        <span>New Transaction</span>
+      </button>
+      <button type="button" data-action="switch-tab" data-tab="settings" id="side-nav-settings" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors" style="color: var(--text-muted);">
+        <span>⚙️</span>
+        <span>Settings</span>
+      </button>
+    </div>
+
+    <div class="pt-4 border-t space-y-2" style="border-color: var(--border-color);">
+      <div class="flex items-center justify-between px-1">
+        <span class="text-xs font-medium" style="color: var(--text-muted);">View Currency</span>
+        <select id="sidebar-currency-select" class="app-input px-2.5 py-1 text-xs font-bold accent-text cursor-pointer" style="border-radius: 0.6rem;">
+          <option value="USD">USD</option>
+          <option value="SAR">SAR</option>
+          <option value="EGP">EGP</option>
+        </select>
+      </div>
+      <div id="sidebar-user-status" class="px-1 text-[11px] truncate" style="color: var(--text-muted);">
+        Offline Local Mode
+      </div>
+    </div>
+  </aside>
+
+  <div class="app-shell">
+
+    <!-- Home View -->
+    <main id="view-home" class="block">
+      <div class="home-ambient px-5 md:px-8 pt-7 pb-6">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2.5">
+            <span class="text-xs font-semibold tracking-[0.14em] uppercase" style="color: var(--text-muted);">
+              Total Balance
+            </span>
+            <span id="home-storage-pill" class="text-[10px] font-bold px-2 py-0.5 rounded-full accent-soft-bg">
+              LOCAL
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs" style="color: var(--text-muted);">View in:</span>
+            <select id="view-currency-select" class="app-input px-3 py-1.5 text-sm font-bold accent-text cursor-pointer" style="border-radius: 0.7rem;">
+              <option value="USD">USD</option>
+              <option value="SAR">SAR</option>
+              <option value="EGP">EGP</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-baseline gap-2.5 mt-1 mb-6">
+          <h1 id="total-balance" class="font-mono-num leading-none font-bold accent-text tracking-tight">
+            0.00
+          </h1>
+          <span id="total-balance-currency" class="font-mono-num text-lg md:text-xl font-bold accent-text opacity-90">
+            USD
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 md:gap-4 md:max-w-xl">
+          <div class="card-surface p-3.5 md:p-4">
+            <div class="flex items-center gap-2.5 mb-2.5">
+              <div class="w-7 h-7 rounded-lg accent-soft-bg flex items-center justify-center text-sm font-bold">
+                ↑
+              </div>
+              <span class="text-xs font-medium" style="color: var(--text-muted);">Income</span>
+            </div>
+            <div class="font-mono-num text-base md:text-lg font-bold accent-text truncate">
+              <span id="total-income">0.00</span> <span class="text-xs summary-curr">USD</span>
+            </div>
+          </div>
+
+          <div class="card-surface p-3.5 md:p-4">
+            <div class="flex items-center gap-2.5 mb-2.5">
+              <div class="w-7 h-7 rounded-lg expense-soft-bg flex items-center justify-center text-sm font-bold">
+                ↓
+              </div>
+              <span class="text-xs font-medium" style="color: var(--text-muted);">Expenses</span>
+            </div>
+            <div class="font-mono-num text-base md:text-lg font-bold expense-text truncate">
+              <span id="total-expenses">0.00</span> <span class="text-xs summary-curr">USD</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 md:px-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Quick Presets Strip -->
+        <div id="home-presets-section" class="pt-1 pb-2 lg:col-span-5">
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-xs font-semibold tracking-[0.14em] uppercase" style="color: var(--text-muted);">
+              Quick Presets
+            </h2>
+            <button type="button" data-action="switch-tab" data-tab="settings" class="text-[11px] font-semibold accent-text">
+              Manage
+            </button>
+          </div>
+          <div id="home-presets-strip" class="flex lg:flex-wrap items-center gap-2 overflow-x-auto lg:overflow-visible no-scrollbar pb-1"></div>
+        </div>
+
+        <!-- Recent Transactions Grouped by Date -->
+        <div class="pt-2 lg:pt-1 lg:col-span-7">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-xs font-semibold tracking-[0.14em] uppercase" style="color: var(--text-muted);">
+              Recent Transactions
+            </h2>
+            <span id="tx-count-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full" style="background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color);">
+              0 items
+            </span>
+          </div>
+
+          <!-- Search & Filter Bar for Scalability -->
+          <div class="flex flex-col sm:flex-row gap-2 mb-3">
+            <input
+              id="tx-search-input"
+              type="search"
+              placeholder="Search note, category, or currency..."
+              class="app-input flex-1 px-3.5 py-2 text-xs font-medium"
+            />
+            <div class="grid grid-cols-3 gap-1 p-1 card-surface sm:w-52" style="border-radius: 0.85rem;">
+              <button type="button" data-action="set-tx-filter" data-filter="all" id="filter-btn-all" class="py-1.5 rounded-lg text-[11px] font-bold accent-soft-bg">All</button>
+              <button type="button" data-action="set-tx-filter" data-filter="income" id="filter-btn-income" class="py-1.5 rounded-lg text-[11px] font-bold" style="color: var(--text-muted);">Income</button>
+              <button type="button" data-action="set-tx-filter" data-filter="expense" id="filter-btn-expense" class="py-1.5 rounded-lg text-[11px] font-bold" style="color: var(--text-muted);">Expense</button>
+            </div>
+          </div>
+
+          <div id="transactions-container" class="space-y-4"></div>
+
+          <!-- Pagination Load More Control -->
+          <div id="tx-load-more-wrap" class="hidden pt-4 text-center">
+            <button
+              type="button"
+              data-action="load-more-tx"
+              id="btn-load-more-tx"
+              class="px-5 py-2.5 rounded-xl text-xs font-bold app-input hover:border-[var(--accent)]"
+            >
+              Load More Transactions
+            </button>
+            <div id="tx-showing-info" class="text-[11px] mt-1.5" style="color: var(--text-muted);"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- New Transaction View -->
+    <main id="view-new" class="hidden px-5 md:px-8 pt-7 pb-6 max-w-2xl">
+      <div class="mb-5">
+        <h1 class="text-2xl font-bold tracking-tight">New Transaction</h1>
+        <p class="text-sm mt-0.5" style="color: var(--text-muted);">Track your money flow</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-1.5 p-1.5 card-surface mb-5" style="border-radius: 1.05rem;">
+        <button type="button" data-action="set-new-type" data-type="expense" id="new-type-expense" class="py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 transition-all" style="color: var(--text-muted);">
+          <span>↓</span> Expense
+        </button>
+        <button type="button" data-action="set-new-type" data-type="income" id="new-type-income" class="py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 transition-all accent-bg">
+          <span>↑</span> Income
+        </button>
+      </div>
+
+      <div class="mb-5">
+        <div class="flex items-center justify-between mb-2">
+          <label class="block text-xs font-semibold" style="color: var(--text-muted);">
+            Quick Presets (tap to fill)
+          </label>
+          <span class="text-[11px]" style="color: var(--text-muted);">Auto-fills form</span>
+        </div>
+        <div id="new-presets-grid" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 mb-5">
+        <div class="sm:col-span-5">
+          <label class="block text-xs font-semibold mb-2" style="color: var(--text-muted);">
+            Transaction Currency
+          </label>
+          <div class="grid grid-cols-3 gap-2" id="new-currency-group">
+            <button type="button" data-action="set-new-curr" data-curr="EGP" class="curr-btn py-2.5 text-sm font-bold">EGP</button>
+            <button type="button" data-action="set-new-curr" data-curr="USD" class="curr-btn py-2.5 text-sm font-bold">USD</button>
+            <button type="button" data-action="set-new-curr" data-curr="SAR" class="curr-btn py-2.5 text-sm font-bold active">SAR</button>
+          </div>
+        </div>
+
+        <div class="sm:col-span-7">
+          <label id="new-amount-label" class="block text-xs font-semibold mb-2" style="color: var(--text-muted);">
+            Amount (SAR)
+          </label>
+          <input
+            id="new-amount"
+            type="number"
+            inputmode="decimal"
+            step="any"
+            placeholder="0.00"
+            class="app-input w-full px-4 py-3 font-mono-num text-2xl font-bold accent-text"
+          />
+        </div>
+      </div>
+
+      <div class="mb-5">
+        <label class="block text-xs font-semibold mb-2" style="color: var(--text-muted);">
+          Category
+        </label>
+        <div id="new-category-grid" class="grid gap-2.5"></div>
+      </div>
+
+      <div class="mb-5">
+        <label class="block text-xs font-semibold mb-2" style="color: var(--text-muted);">
+          Note (optional)
+        </label>
+        <input
+          id="new-note"
+          type="text"
+          placeholder="e.g., Dad, School snack, Coffee..."
+          class="app-input w-full px-4 py-3 text-sm font-medium"
+        />
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 mb-6">
+        <div>
+          <label class="block text-xs font-semibold mb-2" style="color: var(--text-muted);">Date</label>
+          <input id="new-date" type="date" class="app-input w-full px-3 py-2.5 text-sm font-medium" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-2" style="color: var(--text-muted);">Time</label>
+          <input id="new-time" type="time" class="app-input w-full px-3 py-2.5 text-sm font-medium" />
+        </div>
+      </div>
+
+      <button
+        type="button"
+        data-action="save-new-tx"
+        id="btn-save-new"
+        class="w-full py-3.5 rounded-2xl text-sm font-bold accent-bg shadow-lg active:scale-[0.98] transition-transform"
+      >
+        Save Transaction
+      </button>
+    </main>
+
+    <!-- Settings View -->
+    <main id="view-settings" class="hidden px-5 md:px-8 pt-7 pb-6">
+      <div class="mb-6">
+        <h1 class="text-2xl font-bold tracking-tight">Settings</h1>
+        <p class="text-sm mt-0.5" style="color: var(--text-muted);">Storage mode, cloud account, appearance, rates & data</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <div class="space-y-6">
+          <!-- Storage & Cloud Sync -->
+          <section class="card-surface p-4 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-bold tracking-[0.12em] uppercase accent-text">Storage & Cloud Sync</h2>
+              <span id="cloud-connection-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full" style="background: var(--bg-elevated); color: var(--text-muted);">
+                Local Only
+              </span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-action="set-storage-mode" data-mode="local" id="mode-btn-local" class="curr-btn py-2.5 px-3 text-xs font-bold flex items-center justify-center gap-1.5 active">
+                <span>💾</span> Local Storage
+              </button>
+              <button type="button" data-action="set-storage-mode" data-mode="cloud" id="mode-btn-cloud" class="curr-btn py-2.5 px-3 text-xs font-bold flex items-center justify-center gap-1.5">
+                <span>☁️</span> Cloud (Firebase)
+              </button>
+            </div>
+
+            <div id="cloud-account-panel" class="space-y-3 p-3.5 rounded-xl" style="background-color: var(--bg-elevated); border: 1px solid var(--border-color);">
+              <!-- Regular Sign-In Only (Public Sign-Up Removed) -->
+              <div id="cloud-auth-box" class="space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold">Sign In to Cloud</span>
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full" style="background: var(--bg-card); color: var(--text-muted);">
+                    Admin-Provisioned Accounts Only
+                  </span>
+                </div>
+                <p class="text-[11px]" style="color: var(--text-muted);">
+                  Sign in with an account created by the Admin. Usernames map automatically to <span class="font-mono-num">@moneytracker.local</span>.
+                </p>
+                <input
+                  id="auth-identifier"
+                  type="text"
+                  placeholder="Username or email (e.g., alex)"
+                  class="app-input w-full px-3 py-2 text-xs font-medium"
+                />
+                <input
+                  id="auth-password"
+                  type="password"
+                  placeholder="Password"
+                  class="app-input w-full px-3 py-2 text-xs font-medium"
+                />
+                <label class="flex items-center gap-2 text-[11px] pt-0.5 cursor-pointer" style="color: var(--text-muted);">
+                  <input id="auth-remember-me" type="checkbox" checked class="rounded" />
+                  <span>Remember me on this device</span>
+                </label>
+                <button type="button" data-action="submit-auth" id="btn-submit-auth" class="w-full py-2.5 rounded-xl text-xs font-bold accent-bg">
+                  Sign In
+                </button>
+              </div>
+
+              <!-- Signed In State -->
+              <div id="cloud-signed-in-box" class="hidden space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <div class="text-xs font-bold">Signed in as <span id="signed-in-user" class="accent-text"></span></div>
+                    <div id="signed-in-uid" class="text-[10px] font-mono-num truncate max-w-[220px]" style="color: var(--text-muted);"></div>
+                  </div>
+                  <button type="button" data-action="sign-out-cloud" class="px-3 py-1.5 rounded-lg text-xs font-bold expense-soft-bg">
+                    Sign Out
+                  </button>
+                </div>
+              </div>
+
+              <!-- Manual Sync Local <-> Cloud -->
+              <div class="pt-2 border-t grid grid-cols-2 gap-2" style="border-color: var(--border-color);">
+                <button type="button" data-action="sync-local-to-cloud" class="py-2 px-2.5 rounded-xl text-[11px] font-bold app-input">
+                  ↑ Push Local → Cloud
+                </button>
+                <button type="button" data-action="sync-cloud-to-local" class="py-2 px-2.5 rounded-xl text-[11px] font-bold app-input">
+                  ↓ Pull Cloud → Local
+                </button>
+              </div>
+            </div>
+
+            <details class="rounded-xl p-3" style="background-color: var(--bg-elevated); border: 1px solid var(--border-color);">
+              <summary class="text-xs font-semibold cursor-pointer" style="color: var(--text-muted);">
+                Firebase Project Config (Pre-configured)
+              </summary>
+              <div class="mt-3 space-y-2">
+                <textarea id="firebase-config-input" rows="6" class="app-input w-full p-2.5 font-mono-num text-[11px]"></textarea>
+                <div class="flex gap-2">
+                  <button type="button" data-action="save-firebase-config" class="flex-1 py-2 rounded-xl text-xs font-bold accent-soft-bg border" style="border-color: var(--accent);">
+                    Save Config
+                  </button>
+                  <button type="button" data-action="reset-firebase-config" class="py-2 px-3 rounded-xl text-xs font-semibold app-input">
+                    Default
+                  </button>
+                </div>
+              </div>
+            </details>
+          </section>
+
+          <!-- Appearance -->
+          <section class="card-surface p-4 space-y-4">
+            <h2 class="text-xs font-bold tracking-[0.12em] uppercase accent-text">Appearance</h2>
+
+            <div>
+              <label class="block text-xs font-medium mb-2" style="color: var(--text-muted);">Background Style</label>
+              <div class="grid grid-cols-3 gap-2" id="setting-theme-group">
+                <button type="button" data-action="set-theme" data-theme="midnight" class="curr-btn py-2 text-xs font-semibold">Midnight</button>
+                <button type="button" data-action="set-theme" data-theme="oled" class="curr-btn py-2 text-xs font-semibold">OLED Black</button>
+                <button type="button" data-action="set-theme" data-theme="slate" class="curr-btn py-2 text-xs font-semibold">Slate Dark</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium mb-2" style="color: var(--text-muted);">Accent Color</label>
+              <div class="flex items-center gap-3" id="setting-accent-group">
+                <button type="button" data-action="set-accent" data-accent="green" class="w-9 h-9 rounded-full border-2 border-white/20 transition-transform active:scale-90" style="background: #00e676;" title="Neon Green"></button>
+                <button type="button" data-action="set-accent" data-accent="blue" class="w-9 h-9 rounded-full border-2 border-white/20 transition-transform active:scale-90" style="background: #38bdf8;" title="Electric Blue"></button>
+                <button type="button" data-action="set-accent" data-accent="amber" class="w-9 h-9 rounded-full border-2 border-white/20 transition-transform active:scale-90" style="background: #fbbf24;" title="Amber Gold"></button>
+                <button type="button" data-action="set-accent" data-accent="purple" class="w-9 h-9 rounded-full border-2 border-white/20 transition-transform active:scale-90" style="background: #c084fc;" title="Soft Purple"></button>
+                <button type="button" data-action="set-accent" data-accent="coral" class="w-9 h-9 rounded-full border-2 border-white/20 transition-transform active:scale-90" style="background: #fb7185;" title="Coral"></button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-1">
+              <div>
+                <div class="text-sm font-medium">Compact Cards</div>
+                <div class="text-xs" style="color: var(--text-muted);">Fit more transactions on screen</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="setting-compact" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-sm font-medium">Show Time</div>
+                <div class="text-xs" style="color: var(--text-muted);">Display time on transaction cards</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="setting-show-time" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-sm font-medium">Show Original Currency</div>
+                <div class="text-xs" style="color: var(--text-muted);">Show "Orig: 100.00 SAR" subtitle</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="setting-show-orig" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-sm font-medium">Quick Presets on Home</div>
+                <div class="text-xs" style="color: var(--text-muted);">Show one-tap preset bar on Home</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="setting-show-home-presets" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </section>
+        </div>
+
+        <div class="space-y-6">
+          <!-- Quick Presets Manager -->
+          <section class="card-surface p-4 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-bold tracking-[0.12em] uppercase accent-text">Quick Presets</h2>
+              <button type="button" data-action="reset-presets" id="btn-reset-presets" class="text-[11px] font-semibold" style="color: var(--text-muted);">
+                Reset Defaults
+              </button>
+            </div>
+
+            <div class="space-y-2.5 p-3 rounded-xl" style="background-color: var(--bg-elevated); border: 1px solid var(--border-color);">
+              <div class="text-xs font-semibold">Add Custom Preset</div>
+              <div class="grid grid-cols-4 gap-2">
+                <input id="preset-icon" type="text" placeholder="⭐" maxlength="4" value="⭐" class="app-input col-span-1 px-2 py-2 text-center text-base" />
+                <input id="preset-name" type="text" placeholder="Preset name (e.g., Dad)" class="app-input col-span-3 px-3 py-2 text-xs font-medium" />
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <select id="preset-type" class="app-input px-2.5 py-2 text-xs font-semibold">
+                  <option value="expense">Expense</option>
+                  <option value="income">Income</option>
+                </select>
+                <input id="preset-amount" type="number" inputmode="decimal" step="any" placeholder="Amount" class="app-input px-2.5 py-2 text-xs font-mono-num font-semibold" />
+                <select id="preset-currency" class="app-input px-2.5 py-2 text-xs font-semibold">
+                  <option value="SAR">SAR</option>
+                  <option value="USD">USD</option>
+                  <option value="EGP">EGP</option>
+                </select>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <select id="preset-category" class="app-input px-2.5 py-2 text-xs font-semibold"></select>
+                <button type="button" data-action="add-preset" id="btn-add-preset" class="py-2 rounded-xl text-xs font-bold accent-bg">
+                  + Add Preset
+                </button>
+              </div>
+            </div>
+
+            <div id="settings-presets-list" class="space-y-2 max-h-64 overflow-y-auto no-scrollbar"></div>
+          </section>
+
+          <!-- Currency & Rates -->
+          <section class="card-surface p-4 space-y-4">
+            <h2 class="text-xs font-bold tracking-[0.12em] uppercase accent-text">Currency & Rates</h2>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium mb-1.5" style="color: var(--text-muted);">Default Display</label>
+                <select id="setting-default-view-curr" class="app-input w-full px-3 py-2 text-sm font-semibold">
+                  <option value="USD">USD</option>
+                  <option value="SAR">SAR</option>
+                  <option value="EGP">EGP</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium mb-1.5" style="color: var(--text-muted);">Default New Tx</label>
+                <select id="setting-default-new-curr" class="app-input w-full px-3 py-2 text-sm font-semibold">
+                  <option value="SAR">SAR</option>
+                  <option value="USD">USD</option>
+                  <option value="EGP">EGP</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium mb-1.5" style="color: var(--text-muted);">SAR per 1 USD</label>
+                <input id="setting-rate-sar" type="number" step="0.01" class="app-input w-full px-3 py-2 text-sm font-mono-num font-semibold" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium mb-1.5" style="color: var(--text-muted);">EGP per 1 USD</label>
+                <input id="setting-rate-egp" type="number" step="0.1" class="app-input w-full px-3 py-2 text-sm font-mono-num font-semibold" />
+              </div>
+            </div>
+
+            <button type="button" data-action="save-rates" id="btn-save-rates" class="w-full py-2.5 rounded-xl text-xs font-bold accent-soft-bg border" style="border-color: var(--accent);">
+              Update Exchange Rates
+            </button>
+          </section>
+
+          <!-- Data Management -->
+          <section class="card-surface p-4 space-y-2.5">
+            <h2 class="text-xs font-bold tracking-[0.12em] uppercase accent-text mb-2">Data Management</h2>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <button type="button" data-action="export-json" id="btn-export-json" class="py-2.5 rounded-xl text-xs font-semibold app-input">
+                Export JSON
+              </button>
+              <label class="py-2.5 rounded-xl text-xs font-semibold app-input text-center cursor-pointer">
+                Import JSON
+                <input type="file" id="input-import-json" accept="application/json" class="hidden" />
+              </label>
+            </div>
+
+            <button type="button" data-action="clear-all" id="btn-clear-all" class="w-full py-2.5 rounded-xl text-xs font-bold expense-soft-bg border border-[#ff5252]/30">
+              Clear All Transactions
+            </button>
+          </section>
+
+          <!-- App Info -->
+          <section class="card-surface p-4 text-center space-y-1">
+            <div class="text-sm font-bold">Money Tracker <span class="accent-text">V2</span></div>
+            <div class="text-xs" style="color: var(--text-muted);">
+              Mode: <span id="info-mode-label" class="font-semibold accent-text">Local Storage</span> • <span id="storage-size">0 KB</span>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="bottom-nav">
+      <div class="flex items-center justify-around">
+        <button type="button" data-action="switch-tab" data-tab="home" id="nav-home" class="flex flex-col items-center gap-1 min-w-[60px] py-1 accent-text transition-colors">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6.5h-5V21H4a1 1 0 01-1-1v-9.5z" />
+          </svg>
+          <span class="text-[11px] font-semibold">Home</span>
+        </button>
+
+        <button type="button" data-action="switch-tab" data-tab="new" id="nav-new" class="fab-plus w-14 h-14 rounded-2xl flex items-center justify-center -mt-3">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+
+        <button type="button" data-action="switch-tab" data-tab="settings" id="nav-settings" class="flex flex-col items-center gap-1 min-w-[60px] py-1 transition-colors" style="color: var(--text-muted);">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <span class="text-[11px] font-semibold">Settings</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Edit Transaction Modal -->
+  <div id="edit-modal" class="modal-backdrop">
+    <div class="modal-sheet no-scrollbar">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold">Edit Transaction</h3>
+        <button type="button" data-action="close-edit" id="edit-close" class="w-8 h-8 rounded-full flex items-center justify-center" style="background: var(--bg-card); color: var(--text-muted);">
+          ✕
+        </button>
+      </div>
+
+      <input type="hidden" id="edit-id" />
+
+      <div class="grid grid-cols-2 gap-1.5 p-1 card-surface mb-4">
+        <button type="button" data-action="set-edit-type" data-type="expense" id="edit-type-expense" class="py-2.5 rounded-xl text-xs font-bold transition-all">↓ Expense</button>
+        <button type="button" data-action="set-edit-type" data-type="income" id="edit-type-income" class="py-2.5 rounded-xl text-xs font-bold transition-all">↑ Income</button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 mb-4" id="edit-currency-group">
+        <button type="button" data-action="set-edit-curr" data-curr="EGP" class="curr-btn py-2 text-xs font-bold">EGP</button>
+        <button type="button" data-action="set-edit-curr" data-curr="USD" class="curr-btn py-2 text-xs font-bold">USD</button>
+        <button type="button" data-action="set-edit-curr" data-curr="SAR" class="curr-btn py-2 text-xs font-bold">SAR</button>
+      </div>
+
+      <div class="mb-4">
+        <label class="block text-xs font-semibold mb-1.5" style="color: var(--text-muted);">Amount</label>
+        <input id="edit-amount" type="number" inputmode="decimal" step="any" class="app-input w-full px-4 py-3 font-mono-num text-2xl font-bold accent-text" />
+      </div>
+
+      <div class="mb-4">
+        <label class="block text-xs font-semibold mb-1.5" style="color: var(--text-muted);">Title / Note</label>
+        <input id="edit-note" type="text" class="app-input w-full px-4 py-2.5 text-sm font-medium" />
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 mb-4">
+        <div>
+          <label class="block text-xs font-semibold mb-1.5" style="color: var(--text-muted);">Date</label>
+          <input id="edit-date" type="date" class="app-input w-full px-3 py-2.5 text-sm font-medium" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1.5" style="color: var(--text-muted);">Time</label>
+          <input id="edit-time" type="time" class="app-input w-full px-3 py-2.5 text-sm font-medium" />
+        </div>
+      </div>
+
+      <div class="mb-5">
+        <label class="block text-xs font-semibold mb-1.5" style="color: var(--text-muted);">Category</label>
+        <div id="edit-category-grid" class="grid gap-2"></div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <button type="button" data-action="delete-edit-tx" id="btn-delete-tx" class="py-3 rounded-2xl text-sm font-bold expense-soft-bg border border-[#ff5252]/30">
+          Delete
+        </button>
+        <button type="button" data-action="save-edit-tx" id="btn-save-edit" class="py-3 rounded-2xl text-sm font-bold accent-bg">
+          Save Changes
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirm-modal" class="modal-backdrop">
+    <div class="modal-sheet">
+      <h3 id="confirm-title" class="text-lg font-bold mb-1">Are you sure?</h3>
+      <p id="confirm-message" class="text-sm mb-5" style="color: var(--text-muted);">This action cannot be undone.</p>
+      <div class="grid grid-cols-2 gap-3">
+        <button type="button" data-action="confirm-cancel" id="confirm-cancel" class="py-3 rounded-2xl text-sm font-semibold app-input">Cancel</button>
+        <button type="button" data-action="confirm-ok" id="confirm-ok" class="py-3 rounded-2xl text-sm font-bold bg-[#ff5252] text-white">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+    import {
+      getAuth,
+      setPersistence,
+      browserLocalPersistence,
+      browserSessionPersistence,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      deleteDoc
+    } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+    const STORAGE_KEY = 'money_tracker_v2_data';
+    const MODE_KEY = 'money_tracker_v2_mode';
+    const REMEMBER_ME_KEY = 'money_tracker_v2_remember_me';
+    const SAVED_IDENTIFIER_KEY = 'money_tracker_v2_saved_identifier';
+    const SAVED_PASSWORD_KEY = 'money_tracker_v2_saved_password';
+    const FB_CONFIG_KEY = 'money_tracker_v2_fb_config';
+    const ADMIN_PIN_KEY = 'money_tracker_v2_admin_pin';
+    const KNOWN_ACCOUNTS_KEY = 'money_tracker_v2_known_accounts';
+    const DEFAULT_ADMIN_PIN = '1234';
+
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDvwtr71M5OS6xyQBTdf77zJEL6n2Z37fU",
+      authDomain: "money-tracker-v2-af3f4.firebaseapp.com",
+      projectId: "money-tracker-v2-af3f4",
+      storageBucket: "money-tracker-v2-af3f4.firebasestorage.app",
+      messagingSenderId: "755962714398",
+      appId: "1:755962714398:web:0b1c4cc1fa5f7983cf110f",
+      measurementId: "G-9Z7E456V5G"
+    };
+
+    const ACCENTS = {
+      green:  { main: '#00e676', dark: '#00b85e', soft: 'rgba(0, 230, 118, 0.14)', glow: 'rgba(0, 230, 118, 0.38)', ambient: 'rgba(0, 180, 95, 0.22)' },
+      blue:   { main: '#38bdf8', dark: '#0284c7', soft: 'rgba(56, 189, 248, 0.14)', glow: 'rgba(56, 189, 248, 0.38)', ambient: 'rgba(2, 132, 199, 0.22)' },
+      amber:  { main: '#fbbf24', dark: '#d97706', soft: 'rgba(251, 191, 36, 0.14)', glow: 'rgba(251, 191, 36, 0.35)', ambient: 'rgba(217, 119, 6, 0.20)' },
+      purple: { main: '#c084fc', dark: '#9333ea', soft: 'rgba(192, 132, 252, 0.14)', glow: 'rgba(192, 132, 252, 0.35)', ambient: 'rgba(147, 51, 234, 0.20)' },
+      coral:  { main: '#fb7185', dark: '#e11d48', soft: 'rgba(251, 113, 133, 0.14)', glow: 'rgba(251, 113, 133, 0.35)', ambient: 'rgba(225, 29, 72, 0.20)' }
+    };
+
+    const CATEGORIES = {
+      income: [
+        { name: 'Salary', icon: '💼', bg: '#152921' },
+        { name: 'Freelance', icon: '💻', bg: '#162430' },
+        { name: 'Investment', icon: '📈', bg: '#1f2330' },
+        { name: 'Other', icon: '📌', bg: '#1b2024' }
+      ],
+      expense: [
+        { name: 'Food & Dining', icon: '🍜', bg: '#261e1b' },
+        { name: 'Transport', icon: '🚗', bg: '#1c2430' },
+        { name: 'Shopping', icon: '🛍️', bg: '#281c2b' },
+        { name: 'Entertainment', icon: '🎮', bg: '#201e30' },
+        { name: 'Bills', icon: '💡', bg: '#2a2618' },
+        { name: 'Other', icon: '📌', bg: '#1b2024' }
+      ]
+    };
+
+    const DEFAULT_SETTINGS = {
+      theme: 'midnight',
+      accent: 'green',
+      density: 'comfortable',
+      showTime: true,
+      showOrigCurrency: true,
+      showHomePresets: true,
+      defaultViewCurrency: 'USD',
+      defaultNewCurrency: 'SAR',
+      rates: { sarPerUsd: 3.75, egpPerUsd: 49.0 }
+    };
+
+    const DEFAULT_PRESETS = [
+      { id: 'pre-dad', name: 'Dad', type: 'income', category: 'Salary', amount: 100, currency: 'SAR', icon: '💼' },
+      { id: 'pre-allowance', name: 'Allowance', type: 'income', category: 'Salary', amount: 50, currency: 'SAR', icon: '💵' },
+      { id: 'pre-freelance', name: 'Freelance', type: 'income', category: 'Freelance', amount: 200, currency: 'SAR', icon: '💻' },
+      { id: 'pre-gift', name: 'Gift', type: 'income', category: 'Other', amount: 50, currency: 'SAR', icon: '🎁' },
+      { id: 'pre-investment', name: 'Investment', type: 'income', category: 'Investment', amount: 100, currency: 'SAR', icon: '📈' },
+      { id: 'pre-refund', name: 'Refund', type: 'income', category: 'Other', amount: 25, currency: 'SAR', icon: '↩️' },
+      { id: 'pre-school', name: 'School', type: 'expense', category: 'Food & Dining', amount: 5, currency: 'SAR', icon: '🏫' },
+      { id: 'pre-food', name: 'Food / Snack', type: 'expense', category: 'Food & Dining', amount: 10, currency: 'SAR', icon: '🍔' },
+      { id: 'pre-icecream', name: 'Ice Cream', type: 'expense', category: 'Food & Dining', amount: 5, currency: 'SAR', icon: '🍦' },
+      { id: 'pre-coffee', name: 'Coffee / Drink', type: 'expense', category: 'Food & Dining', amount: 12, currency: 'SAR', icon: '☕' },
+      { id: 'pre-transport', name: 'Transport', type: 'expense', category: 'Transport', amount: 15, currency: 'SAR', icon: '🚗' },
+      { id: 'pre-gaming', name: 'Gaming / Apps', type: 'expense', category: 'Entertainment', amount: 20, currency: 'SAR', icon: '🎮' },
+      { id: 'pre-shopping', name: 'Shopping', type: 'expense', category: 'Shopping', amount: 50, currency: 'SAR', icon: '🛍️' },
+      { id: 'pre-bills', name: 'Bills', type: 'expense', category: 'Bills', amount: 100, currency: 'SAR', icon: '🧾' },
+      { id: 'pre-other-exp', name: 'Other', type: 'expense', category: 'Other', amount: 10, currency: 'SAR', icon: '📌' }
+    ];
+
+    function cloneData(obj) {
+      if (typeof structuredClone === 'function') {
+        return structuredClone(obj);
+      }
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function getTodayDateStr() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function getCurrentTimeStr() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    // Application state
+    let state = {
+      storageMode: 'local',
+      rememberMe: true,
+      savedIdentifier: '',
+      savedPassword: '',
+      adminPin: DEFAULT_ADMIN_PIN,
+      adminUnlocked: false,
+      knownAccounts: [],
+      adminAccountsMap: {},
+      selectedAdminAccountId: null,
+      cloudUser: null,
+      firebaseConfig: cloneData(DEFAULT_FIREBASE_CONFIG),
+      transactions: [],
+      presets: cloneData(DEFAULT_PRESETS),
+      settings: cloneData(DEFAULT_SETTINGS),
+      viewCurrency: 'USD',
+      txSearch: '',
+      txFilter: 'all',
+      txPageSize: 30,
+      txVisibleLimit: 30,
+      newForm: { type: 'income', currency: 'SAR', category: 'Salary', icon: '💼' },
+      editForm: { id: null, type: 'income', currency: 'SAR', category: 'Salary', icon: '💼' }
+    };
+
+    let fbApp = null;
+    let fbAuth = null;
+    let fbDb = null;
+    let confirmCallback = null;
+    let autoSignInAttempted = false;
+
+    function syncRememberMeCheckboxUI() {
+      const remInput = document.getElementById('auth-remember-me');
+      if (remInput) {
+        remInput.checked = Boolean(state.rememberMe);
+      }
+    }
+
+    function clearSavedCredentials() {
+      state.savedIdentifier = '';
+      state.savedPassword = '';
+      try {
+        localStorage.removeItem(SAVED_IDENTIFIER_KEY);
+        localStorage.removeItem(SAVED_PASSWORD_KEY);
+      } catch (_) {}
+    }
+
+    async function applyAuthPersistence(remember) {
+      if (!fbAuth) return;
+      try {
+        await setPersistence(fbAuth, remember ? browserLocalPersistence : browserSessionPersistence);
+      } catch (err) {
+        console.error('setPersistence error:', err);
+      }
+    }
+
+    function loadFirebaseConfig() {
+      try {
+        const savedRemember = localStorage.getItem(REMEMBER_ME_KEY);
+        if (savedRemember !== null) {
+          state.rememberMe = savedRemember === 'true';
+        }
+        state.savedIdentifier = localStorage.getItem(SAVED_IDENTIFIER_KEY) || '';
+        state.savedPassword = localStorage.getItem(SAVED_PASSWORD_KEY) || '';
+      } catch (_) {}
+      syncRememberMeCheckboxUI();
+      if (state.rememberMe) {
+        const idEl = document.getElementById('auth-identifier');
+        const pwEl = document.getElementById('auth-password');
+        if (idEl && state.savedIdentifier && !idEl.value) idEl.value = state.savedIdentifier;
+        if (pwEl && state.savedPassword && !pwEl.value) pwEl.value = state.savedPassword;
+      }
+
+      try {
+        const savedPin = localStorage.getItem(ADMIN_PIN_KEY);
+        if (savedPin && String(savedPin).trim().length >= 4) {
+          state.adminPin = String(savedPin).trim();
+        }
+      } catch (_) {}
+
+      try {
+        const raw = localStorage.getItem(FB_CONFIG_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.apiKey && parsed.projectId) {
+            state.firebaseConfig = parsed;
+          }
+        }
+      } catch (_) {}
+      const ta = document.getElementById('firebase-config-input');
+      if (ta) ta.value = JSON.stringify(state.firebaseConfig, null, 2);
+    }
+
+    async function initFirebase() {
+      try {
+        if (fbApp) {
+          try { await deleteApp(fbApp); } catch (_) {}
+          fbApp = null;
+          fbAuth = null;
+          fbDb = null;
+        }
+        fbApp = initializeApp(state.firebaseConfig, 'money-tracker-v2-' + (state.firebaseConfig.projectId || 'default') + '-' + Date.now().toString(36));
+        fbAuth = getAuth(fbApp);
+        fbDb = getFirestore(fbApp);
+        await applyAuthPersistence(state.rememberMe);
+
+        onAuthStateChanged(fbAuth, async (user) => {
+          try {
+            if (user) {
+              state.cloudUser = user;
+              updateCloudStatusUI();
+              if (state.storageMode === 'cloud') {
+                await pullCloudToState(false);
+                renderHome();
+              }
+              return;
+            }
+
+            state.cloudUser = null;
+            if (!autoSignInAttempted && state.rememberMe && state.savedIdentifier && state.savedPassword) {
+              autoSignInAttempted = true;
+              const email = identifierToEmail(state.savedIdentifier);
+              if (email && state.savedPassword) {
+                try {
+                  await applyAuthPersistence(true);
+                  const cred = await signInWithEmailAndPassword(fbAuth, email, state.savedPassword);
+                  state.cloudUser = cred.user;
+                  state.storageMode = 'cloud';
+                  localStorage.setItem(MODE_KEY, 'cloud');
+                  updateCloudStatusUI();
+                  await pullCloudToState(false);
+                  renderHome();
+                  showToast(`Welcome back, ${extractDisplayUsername(cred.user, state.savedIdentifier)}`);
+                  return;
+                } catch (autoErr) {
+                  console.error('Auto sign-in error:', autoErr);
+                }
+              }
+            }
+            updateCloudStatusUI();
+          } catch (err) {
+            console.error('Auth state callback error:', err);
+          }
+        }, (err) => {
+          console.error('Auth state listener error:', err);
+          updateCloudStatusUI();
+        });
+      } catch (err) {
+        console.error('Firebase init error:', err);
+        updateCloudStatusUI();
+      }
+    }
+
+    function identifierToEmail(rawId) {
+      const clean = String(rawId || '').trim().toLowerCase();
+      if (!clean) return '';
+      if (clean.includes('@')) return clean;
+      const safeUser = clean.replace(/[^a-z0-9._-]/g, '');
+      return `${safeUser || 'user'}@moneytracker.local`;
+    }
+
+    function extractDisplayUsername(user, fallbackInput = '') {
+      const typed = String(fallbackInput || '').trim();
+      if (typed && !typed.includes('@')) return typed;
+      if (user && user.email) {
+        return user.email.endsWith('@moneytracker.local')
+          ? user.email.replace('@moneytracker.local', '')
+          : user.email;
+      }
+      return 'User';
+    }
+
+    function setText(id, text) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    }
+
+    function updateCloudStatusUI() {
+      try {
+        const isCloud = state.storageMode === 'cloud';
+        const user = state.cloudUser;
+
+        const modeLocal = document.getElementById('mode-btn-local');
+        const modeCloud = document.getElementById('mode-btn-cloud');
+        if (modeLocal) modeLocal.classList.toggle('active', !isCloud);
+        if (modeCloud) modeCloud.classList.toggle('active', isCloud);
+
+        if (!isCloud) {
+          setText('home-storage-pill', 'LOCAL');
+          setText('sidebar-mode-badge', 'Local Storage');
+          setText('info-mode-label', 'Local Storage');
+          setText('cloud-connection-badge', 'Local Only');
+          setText('sidebar-user-status', 'Offline Local Mode');
+        } else if (user) {
+          const uname = extractDisplayUsername(user);
+          setText('home-storage-pill', `CLOUD • ${uname}`);
+          setText('sidebar-mode-badge', `Cloud (${uname})`);
+          setText('info-mode-label', `Cloud (${uname})`);
+          setText('cloud-connection-badge', 'Connected');
+          setText('sidebar-user-status', `Synced: ${uname}`);
+        } else {
+          setText('home-storage-pill', 'CLOUD • SIGN IN');
+          setText('sidebar-mode-badge', 'Cloud (Signed Out)');
+          setText('info-mode-label', 'Cloud (Signed Out)');
+          setText('cloud-connection-badge', 'Sign In Required');
+          setText('sidebar-user-status', 'Cloud Mode • Sign in required');
+        }
+
+        const authBox = document.getElementById('cloud-auth-box');
+        const signedInBox = document.getElementById('cloud-signed-in-box');
+        if (authBox && signedInBox) {
+          if (user) {
+            authBox.classList.add('hidden');
+            signedInBox.classList.remove('hidden');
+            setText('signed-in-user', extractDisplayUsername(user));
+            setText('signed-in-uid', `UID: ${user.uid}`);
+          } else {
+            authBox.classList.remove('hidden');
+            signedInBox.classList.add('hidden');
+          }
+        }
+      } catch (err) {
+        console.error('updateCloudStatusUI error:', err);
+      }
+    }
+
+    async function handleAuthSubmit() {
+      if (!fbAuth) {
+        showToast('Firebase not initialized');
+        return;
+      }
+      const idInput = document.getElementById('auth-identifier');
+      const pwInput = document.getElementById('auth-password');
+      const remInput = document.getElementById('auth-remember-me');
+      const rawId = idInput ? idInput.value.trim() : '';
+      const password = pwInput ? pwInput.value : '';
+      const email = identifierToEmail(rawId);
+
+      if (!email || !password) {
+        showToast('Enter username/email & password');
+        return;
+      }
+
+      const remember = remInput ? Boolean(remInput.checked) : Boolean(state.rememberMe);
+      state.rememberMe = remember;
+      try {
+        localStorage.setItem(REMEMBER_ME_KEY, String(remember));
+        if (remember) {
+          state.savedIdentifier = rawId;
+          state.savedPassword = password;
+          localStorage.setItem(SAVED_IDENTIFIER_KEY, rawId);
+          localStorage.setItem(SAVED_PASSWORD_KEY, password);
+        } else {
+          clearSavedCredentials();
+        }
+      } catch (_) {}
+
+      try {
+        await applyAuthPersistence(remember);
+        const cred = await signInWithEmailAndPassword(fbAuth, email, password);
+        showToast(`Signed in as ${extractDisplayUsername(cred.user, rawId)}`);
+        if (pwInput && !remember) pwInput.value = '';
+        state.storageMode = 'cloud';
+        localStorage.setItem(MODE_KEY, 'cloud');
+        await pullCloudToState(false);
+        updateCloudStatusUI();
+        renderHome();
+      } catch (err) {
+        showToast(err && err.message ? err.message.replace('Firebase: ', '') : 'Sign in failed');
+      }
+    }
+
+    async function handleAdminCreateAccount() {
+      const pinInput = document.getElementById('admin-pin-input');
+      const userIdInput = document.getElementById('admin-new-user-id');
+      const passInput = document.getElementById('admin-new-user-password');
+      const keepSessionEl = document.getElementById('admin-keep-session');
+
+      const enteredPin = pinInput ? pinInput.value.trim() : '';
+      if (!enteredPin || enteredPin !== state.adminPin) {
+        showToast('Invalid Admin PIN');
+        return;
+      }
+
+      const rawId = userIdInput ? userIdInput.value.trim() : '';
+      const password = passInput ? passInput.value : '';
+      const email = identifierToEmail(rawId);
+
+      if (!email || password.length < 6) {
+        showToast('Enter username/email & password (6+ chars)');
+        return;
+      }
+
+      const keepSession = keepSessionEl ? Boolean(keepSessionEl.checked) : true;
+      let secondaryApp = null;
+
+      try {
+        let createdUser = null;
+        if (keepSession && fbAuth && fbAuth.currentUser) {
+          const secondaryName = 'admin-provision-' + Date.now().toString(36);
+          secondaryApp = initializeApp(state.firebaseConfig, secondaryName);
+          const secondaryAuth = getAuth(secondaryApp);
+          const secondaryDb = getFirestore(secondaryApp);
+          const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
+          createdUser = cred.user;
+          const uname = extractDisplayUsername(createdUser, rawId);
+          registerKnownAccount({ id: createdUser.uid, username: uname, email: createdUser.email || email });
+          await setDoc(doc(secondaryDb, 'users', createdUser.uid, 'profile', 'info'), {
+            username: uname,
+            email: createdUser.email,
+            createdByAdmin: true,
+            createdAt: new Date().toISOString()
+          }, { merge: true });
+          await signOut(secondaryAuth);
+        } else {
+          if (!fbAuth) {
+            showToast('Firebase not initialized');
+            return;
+          }
+          const cred = await createUserWithEmailAndPassword(fbAuth, email, password);
+          createdUser = cred.user;
+          const uname = extractDisplayUsername(createdUser, rawId);
+          registerKnownAccount({ id: createdUser.uid, username: uname, email: createdUser.email || email });
+          if (fbDb && createdUser) {
+            await setDoc(doc(fbDb, 'users', createdUser.uid, 'profile', 'info'), {
+              username: uname,
+              email: createdUser.email,
+              createdByAdmin: true,
+              createdAt: new Date().toISOString()
+            }, { merge: true });
+          }
+          state.storageMode = 'cloud';
+          localStorage.setItem(MODE_KEY, 'cloud');
+          await pullCloudToState(false);
+          updateCloudStatusUI();
+          renderHome();
+        }
+
+        const uname = extractDisplayUsername(createdUser, rawId);
+        if (userIdInput) userIdInput.value = '';
+        if (passInput) passInput.value = '';
+        showToast(`Admin created account: ${uname}`);
+      } catch (err) {
+        showToast(err && err.message ? err.message.replace('Firebase: ', '') : 'Account creation failed');
+      } finally {
+        if (secondaryApp) {
+          try { await deleteApp(secondaryApp); } catch (_) {}
+        }
+      }
+    }
+
+    function handleAdminUpdatePin() {
+      const currentPinInput = document.getElementById('admin-pin-input');
+      const newPinInput = document.getElementById('admin-change-pin-input');
+      const currentPin = currentPinInput ? currentPinInput.value.trim() : '';
+      const nextPin = newPinInput ? newPinInput.value.trim() : '';
+
+      if (currentPin !== state.adminPin) {
+        showToast('Enter current Admin PIN first');
+        return;
+      }
+      if (!nextPin || nextPin.length < 4) {
+        showToast('New Admin PIN must be 4+ characters');
+        return;
+      }
+
+      state.adminPin = nextPin;
+      localStorage.setItem(ADMIN_PIN_KEY, nextPin);
+      if (newPinInput) newPinInput.value = '';
+      showToast('Admin PIN updated');
+    }
+
+    async function handleSignOut() {
+      if (!fbAuth) return;
+      try {
+        autoSignInAttempted = true;
+        await signOut(fbAuth);
+        state.cloudUser = null;
+        clearSavedCredentials();
+        const idEl = document.getElementById('auth-identifier');
+        const pwEl = document.getElementById('auth-password');
+        if (idEl) idEl.value = '';
+        if (pwEl) pwEl.value = '';
+        updateCloudStatusUI();
+        showToast('Signed out');
+      } catch (err) {
+        showToast('Sign out error');
+      }
+    }
+
+    function getUserDataDocRef() {
+      if (!fbDb || !state.cloudUser) return null;
+      return doc(fbDb, 'users', state.cloudUser.uid, 'tracker', 'main');
+    }
+
+    async function pushCurrentStateToCloud(showMsg = false) {
+      if (state.storageMode !== 'cloud') return;
+      const ref = getUserDataDocRef();
+      if (!ref) return;
+      try {
+        await setDoc(ref, {
+          transactions: state.transactions,
+          presets: state.presets,
+          settings: state.settings,
+          updatedAt: new Date().toISOString()
+        });
+        if (showMsg) showToast('Synced Local → Cloud');
+      } catch (err) {
+        console.error('Cloud push error:', err);
+        if (showMsg) showToast('Cloud sync failed');
+      }
+    }
+
+    async function pullCloudToState(showMsg = true) {
+      const ref = getUserDataDocRef();
+      if (!ref) {
+        if (showMsg) showToast('Sign in to Cloud first');
+        return;
+      }
+      try {
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          const data = snap.data() || {};
+          state.transactions = Array.isArray(data.transactions) ? data.transactions : [];
+          state.presets = Array.isArray(data.presets) && data.presets.length > 0 ? data.presets : cloneData(DEFAULT_PRESETS);
+          if (data.settings) {
+            state.settings = {
+              ...cloneData(DEFAULT_SETTINGS),
+              ...data.settings,
+              rates: { ...DEFAULT_SETTINGS.rates, ...(data.settings.rates || {}) }
+            };
+          }
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            transactions: state.transactions,
+            presets: state.presets,
+            settings: state.settings
+          }));
+          applyAppearance();
+          renderHomePresets();
+          renderNewPresets();
+          renderSettingsPresets();
+          if (showMsg) showToast('Pulled Cloud → Local');
+        } else {
+          await pushCurrentStateToCloud(false);
+          if (showMsg) showToast('Initialized cloud backup');
+        }
+      } catch (err) {
+        console.error('Cloud pull error:', err);
+        if (showMsg) showToast('Failed to pull from cloud');
+      }
+    }
+
+    // Local storage persistence
+    function loadState() {
+      const savedMode = localStorage.getItem(MODE_KEY);
+      state.storageMode = savedMode === 'cloud' ? 'cloud' : 'local';
+
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          state.transactions = [];
+          state.presets = cloneData(DEFAULT_PRESETS);
+          state.settings = cloneData(DEFAULT_SETTINGS);
+          state.viewCurrency = state.settings.defaultViewCurrency;
+          saveState(false);
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        state.transactions = Array.isArray(parsed.transactions) ? parsed.transactions : [];
+        state.presets = Array.isArray(parsed.presets) && parsed.presets.length > 0
+          ? parsed.presets
+          : cloneData(DEFAULT_PRESETS);
+        state.settings = {
+          ...cloneData(DEFAULT_SETTINGS),
+          ...(parsed.settings || {}),
+          rates: {
+            ...DEFAULT_SETTINGS.rates,
+            ...((parsed.settings && parsed.settings.rates) || {})
+          }
+        };
+        state.viewCurrency = state.settings.defaultViewCurrency || 'USD';
+      } catch (e) {
+        console.error('Failed to load state:', e);
+        state.transactions = [];
+        state.presets = cloneData(DEFAULT_PRESETS);
+        state.settings = cloneData(DEFAULT_SETTINGS);
+      }
+      updateCloudStatusUI();
+    }
+
+    function saveState(syncCloud = true) {
+      try {
+        const payload = JSON.stringify({
+          transactions: state.transactions,
+          presets: state.presets,
+          settings: state.settings
+        });
+        localStorage.setItem(STORAGE_KEY, payload);
+        updateStorageSize();
+        if (syncCloud && state.storageMode === 'cloud' && state.cloudUser) {
+          pushCurrentStateToCloud(false);
+        }
+      } catch (e) {
+        showToast('Storage error');
+      }
+    }
+
+    function updateStorageSize() {
+      const raw = localStorage.getItem(STORAGE_KEY) || '';
+      const kb = (new Blob([raw]).size / 1024).toFixed(2);
+      const el = document.getElementById('storage-size');
+      if (el) el.textContent = `${kb} KB`;
+    }
+
+    // Currency & date/time helpers
+    function convertCurrency(amount, fromCurr, toCurr) {
+      if (fromCurr === toCurr) return amount;
+      const sarRate = Number(state.settings.rates.sarPerUsd) || 3.75;
+      const egpRate = Number(state.settings.rates.egpPerUsd) || 49.0;
+
+      let inUsd = amount;
+      if (fromCurr === 'SAR') inUsd = amount / sarRate;
+      else if (fromCurr === 'EGP') inUsd = amount / egpRate;
+
+      if (toCurr === 'SAR') return inUsd * sarRate;
+      if (toCurr === 'EGP') return inUsd * egpRate;
+      return inUsd;
+    }
+
+    function formatMoney(num) {
+      return Number(num).toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function formatDateLabel(dateStr) {
+      const today = getTodayDateStr();
+      if (dateStr === today) return 'Today';
+
+      const y = new Date();
+      y.setDate(y.getDate() - 1);
+      const pad = (n) => String(n).padStart(2, '0');
+      const yesterday = `${y.getFullYear()}-${pad(y.getMonth() + 1)}-${pad(y.getDate())}`;
+      if (dateStr === yesterday) return 'Yesterday';
+
+      const [yr, mo, dy] = dateStr.split('-').map(Number);
+      const d = new Date(yr, mo - 1, dy);
+      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    }
+
+    function formatTime12(timeStr) {
+      if (!timeStr) return '';
+      const [h, m] = timeStr.split(':').map(Number);
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const hr = h % 12 || 12;
+      return `${hr}:${String(m).padStart(2, '0')} ${ampm}`;
+    }
+
+    function getCategoryBg(categoryName) {
+      const all = [...CATEGORIES.income, ...CATEGORIES.expense];
+      const found = all.find(c => c.name === categoryName);
+      return found ? found.bg : '#1b2024';
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    // Toast & confirmation modal
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function openConfirm(title, message, onConfirm) {
+      setText('confirm-title', title);
+      setText('confirm-message', message);
+      confirmCallback = onConfirm;
+      document.getElementById('confirm-modal').classList.add('open');
+    }
+
+    // Appearance settings
+    function applyAppearance() {
+      try {
+        const s = state.settings;
+        document.body.setAttribute('data-theme', s.theme || 'midnight');
+        document.body.setAttribute('data-density', s.density || 'comfortable');
+
+        const acc = ACCENTS[s.accent] || ACCENTS.green;
+        const root = document.documentElement;
+        root.style.setProperty('--accent', acc.main);
+        root.style.setProperty('--accent-dark', acc.dark);
+        root.style.setProperty('--accent-soft', acc.soft);
+        root.style.setProperty('--accent-glow', acc.glow);
+        root.style.setProperty('--ambient-glow', acc.ambient);
+
+        document.querySelectorAll('#setting-theme-group button').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.theme === s.theme);
+        });
+        document.querySelectorAll('#setting-accent-group button').forEach(btn => {
+          const selected = btn.dataset.accent === s.accent;
+          btn.style.borderColor = selected ? '#ffffff' : 'rgba(255,255,255,0.18)';
+          btn.style.transform = selected ? 'scale(1.12)' : 'scale(1)';
+        });
+
+        const compactEl = document.getElementById('setting-compact');
+        const showTimeEl = document.getElementById('setting-show-time');
+        const showOrigEl = document.getElementById('setting-show-orig');
+        const showHomePresetsEl = document.getElementById('setting-show-home-presets');
+        const defViewCurrEl = document.getElementById('setting-default-view-curr');
+        const defNewCurrEl = document.getElementById('setting-default-new-curr');
+        const rateSarEl = document.getElementById('setting-rate-sar');
+        const rateEgpEl = document.getElementById('setting-rate-egp');
+
+        if (compactEl) compactEl.checked = s.density === 'compact';
+        if (showTimeEl) showTimeEl.checked = Boolean(s.showTime);
+        if (showOrigEl) showOrigEl.checked = Boolean(s.showOrigCurrency);
+        if (showHomePresetsEl) showHomePresetsEl.checked = s.showHomePresets !== false;
+        if (defViewCurrEl) defViewCurrEl.value = s.defaultViewCurrency || 'USD';
+        if (defNewCurrEl) defNewCurrEl.value = s.defaultNewCurrency || 'SAR';
+        if (rateSarEl) rateSarEl.value = s.rates.sarPerUsd;
+        if (rateEgpEl) rateEgpEl.value = s.rates.egpPerUsd;
+      } catch (err) {
+        console.error('applyAppearance error:', err);
+      }
+    }
+
+    // Quick presets rendering & management
+    function applyPresetToNewForm(preset, switchToNew = false) {
+      if (switchToNew) switchTab('new');
+      state.newForm.type = preset.type;
+      state.newForm.currency = preset.currency;
+      state.newForm.category = preset.category;
+      state.newForm.icon = preset.icon || '📌';
+      document.getElementById('new-amount').value = preset.amount;
+      document.getElementById('new-note').value = preset.name;
+      updateNewFormUI();
+      showToast(`Filled: ${preset.name}`);
+    }
+
+    function renderHomePresets() {
+      const section = document.getElementById('home-presets-section');
+      const strip = document.getElementById('home-presets-strip');
+      if (!section || !strip) return;
+
+      const visible = state.settings.showHomePresets !== false && state.presets.length > 0;
+      section.classList.toggle('hidden', !visible);
+      if (!visible) return;
+
+      strip.innerHTML = '';
+      state.presets.forEach(p => {
+        const isInc = p.type === 'income';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'card-surface card-interactive px-3 py-2 flex items-center gap-2 shrink-0';
+        btn.innerHTML = `
+          <span class="text-base">${escapeHtml(p.icon || '📌')}</span>
+          <div class="text-left leading-tight">
+            <div class="text-xs font-semibold whitespace-nowrap">${escapeHtml(p.name)}</div>
+            <div class="text-[10px] font-mono-num font-bold ${isInc ? 'accent-text' : 'expense-text'}">
+              ${isInc ? '+' : '-'}${p.amount} ${p.currency}
+            </div>
+          </div>
+        `;
+        btn.onclick = () => applyPresetToNewForm(p, true);
+        strip.appendChild(btn);
+      });
+    }
+
+    function renderNewPresets() {
+      const grid = document.getElementById('new-presets-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      state.presets.forEach(p => {
+        const isInc = p.type === 'income';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'card-surface card-interactive px-2.5 py-1.5 flex items-center gap-1.5 text-xs font-semibold';
+        btn.innerHTML = `
+          <span>${escapeHtml(p.icon || '📌')}</span>
+          <span>${escapeHtml(p.name)}</span>
+          <span class="font-mono-num text-[10px] ${isInc ? 'accent-text' : 'expense-text'}">${isInc ? '+' : '-'}${p.amount} ${p.currency}</span>
+        `;
+        btn.onclick = () => applyPresetToNewForm(p, false);
+        grid.appendChild(btn);
+      });
+    }
+
+    function populatePresetCategoryOptions() {
+      const typeEl = document.getElementById('preset-type');
+      const sel = document.getElementById('preset-category');
+      if (!typeEl || !sel) return;
+      const type = typeEl.value;
+      const list = CATEGORIES[type] || CATEGORIES.expense;
+      sel.innerHTML = '';
+      list.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.name;
+        opt.textContent = `${c.icon} ${c.name}`;
+        sel.appendChild(opt);
+      });
+    }
+
+    function renderSettingsPresets() {
+      const list = document.getElementById('settings-presets-list');
+      if (!list) return;
+      list.innerHTML = '';
+
+      if (state.presets.length === 0) {
+        list.innerHTML = `<div class="text-xs text-center py-3" style="color: var(--text-muted);">No presets saved. Add one above or reset defaults.</div>`;
+        return;
+      }
+
+      state.presets.forEach(p => {
+        const isInc = p.type === 'income';
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 px-3 py-2 rounded-xl';
+        row.style.cssText = 'background-color: var(--bg-elevated); border: 1px solid var(--border-color);';
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="text-lg shrink-0">${escapeHtml(p.icon || '📌')}</span>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold truncate">${escapeHtml(p.name)}</div>
+              <div class="text-[10px] truncate" style="color: var(--text-muted);">
+                ${escapeHtml(p.category)} • <span class="font-mono-num font-bold ${isInc ? 'accent-text' : 'expense-text'}">${isInc ? '+' : '-'}${p.amount} ${p.currency}</span>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="w-7 h-7 rounded-lg expense-soft-bg text-xs font-bold shrink-0" title="Delete preset">✕</button>
+        `;
+        row.querySelector('button').onclick = () => {
+          state.presets = state.presets.filter(item => item.id !== p.id);
+          saveState();
+          renderSettingsPresets();
+          renderHomePresets();
+          renderNewPresets();
+          showToast('Preset deleted');
+        };
+        list.appendChild(row);
+      });
+    }
+
+    // Home dashboard rendering
+    function renderHome() {
+      renderHomePresets();
+      updateCloudStatusUI();
+
+      const viewCurr = state.viewCurrency;
+      document.getElementById('view-currency-select').value = viewCurr;
+      const sideCurr = document.getElementById('sidebar-currency-select');
+      if (sideCurr) sideCurr.value = viewCurr;
+      setText('total-balance-currency', viewCurr);
+      document.querySelectorAll('.summary-curr').forEach(el => el.textContent = viewCurr);
+
+      let totalIncome = 0;
+      let totalExpenses = 0;
+
+      const sorted = [...state.transactions].sort((a, b) => {
+        const da = `${a.date}T${a.time || '00:00'}`;
+        const db = `${b.date}T${b.time || '00:00'}`;
+        return db.localeCompare(da);
+      });
+
+      const groups = {};
+      for (const tx of sorted) {
+        const converted = convertCurrency(Number(tx.amount), tx.currency, viewCurr);
+        if (tx.type === 'income') totalIncome += converted;
+        else totalExpenses += converted;
+
+        if (!groups[tx.date]) groups[tx.date] = [];
+        groups[tx.date].push({ ...tx, converted });
+      }
+
+      const balance = totalIncome - totalExpenses;
+      setText('total-balance', formatMoney(balance));
+      setText('total-income', formatMoney(totalIncome));
+      setText('total-expenses', formatMoney(totalExpenses));
+
+      // Apply search & type filters for scalable rendering
+      const query = (state.txSearch || '').trim().toLowerCase();
+      const filterType = state.txFilter || 'all';
+      const filteredSorted = sorted.filter((tx) => {
+        if (filterType !== 'all' && tx.type !== filterType) return false;
+        if (!query) return true;
+        const note = String(tx.note || '').toLowerCase();
+        const cat = String(tx.category || '').toLowerCase();
+        const curr = String(tx.currency || '').toLowerCase();
+        return note.includes(query) || cat.includes(query) || curr.includes(query);
+      });
+
+      const totalFiltered = filteredSorted.length;
+      const visibleLimit = Math.max(state.txPageSize || 30, state.txVisibleLimit || 30);
+      const visibleSlice = filteredSorted.slice(0, visibleLimit);
+
+      setText('tx-count-badge', `${totalFiltered} ${totalFiltered === 1 ? 'item' : 'items'}`);
+
+      // Regroup only the visible slice so DOM creation stays fast
+      const visibleGroups = {};
+      for (const tx of visibleSlice) {
+        const converted = convertCurrency(Number(tx.amount), tx.currency, viewCurr);
+        if (!visibleGroups[tx.date]) visibleGroups[tx.date] = [];
+        visibleGroups[tx.date].push({ ...tx, converted });
+      }
+
+      const container = document.getElementById('transactions-container');
+      container.innerHTML = '';
+
+      const loadMoreWrap = document.getElementById('tx-load-more-wrap');
+      const showingInfo = document.getElementById('tx-showing-info');
+      if (loadMoreWrap) {
+        const hasMore = totalFiltered > visibleSlice.length;
+        loadMoreWrap.classList.toggle('hidden', !hasMore);
+        if (showingInfo && hasMore) {
+          showingInfo.textContent = `Showing ${visibleSlice.length} of ${totalFiltered} transactions`;
+        }
+      }
+
+      if (visibleSlice.length === 0) {
+        container.innerHTML = `
+          <div class="card-surface p-8 text-center">
+            <div class="text-3xl mb-2">💸</div>
+            <div class="text-sm font-semibold">${sorted.length === 0 ? 'No transactions yet' : 'No matching transactions'}</div>
+            <div class="text-xs mt-1" style="color: var(--text-muted);">${sorted.length === 0 ? 'Tap + to add a transaction or choose a Quick Preset.' : 'Try clearing your search or filter.'}</div>
+          </div>
+        `;
+        return;
+      }
+
+      const showTime = state.settings.showTime;
+      const showOrig = state.settings.showOrigCurrency;
+
+      for (const dateStr of Object.keys(visibleGroups)) {
+        const section = document.createElement('div');
+        section.className = 'space-y-2.5';
+
+        const label = document.createElement('div');
+        label.className = 'text-xs font-semibold pl-1';
+        label.style.color = 'var(--text-muted)';
+        label.textContent = formatDateLabel(dateStr);
+        section.appendChild(label);
+
+        for (const tx of visibleGroups[dateStr]) {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.dataset.action = 'open-edit';
+          card.dataset.id = tx.id;
+          card.className = 'w-full text-left card-surface card-interactive tx-card flex items-center gap-3.5';
+
+          const isIncome = tx.type === 'income';
+          const sign = isIncome ? '+' : '-';
+          const amountClass = isIncome ? 'accent-text' : 'expense-text';
+
+          const subParts = [tx.category];
+          if (showOrig) subParts.push(`Orig: ${formatMoney(tx.amount)} ${tx.currency}`);
+          if (showTime && tx.time) subParts.push(formatTime12(tx.time));
+
+          const title = tx.note && tx.note.trim() ? tx.note.trim() : tx.category;
+
+          card.innerHTML = `
+            <div class="tx-icon" style="background-color: ${getCategoryBg(tx.category)};">
+              ${tx.icon || '📌'}
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="text-sm font-semibold truncate">${escapeHtml(title)}</div>
+              <div class="text-[11px] truncate mt-0.5" style="color: var(--text-muted);">
+                ${escapeHtml(subParts.join(' • '))}
+              </div>
+            </div>
+            <div class="font-mono-num text-sm font-bold whitespace-nowrap ${amountClass}">
+              ${sign}${formatMoney(tx.converted)} <span class="text-[11px]">${viewCurr}</span>
+            </div>
+          `;
+          section.appendChild(card);
+        }
+
+        container.appendChild(section);
+      }
+    }
+
+    // View navigation
+    function switchTab(tab) {
+      const views = ['home', 'new', 'settings'];
+      views.forEach(v => {
+        const el = document.getElementById(`view-${v}`);
+        if (el) el.classList.toggle('hidden', v !== tab);
+      });
+
+      const navHome = document.getElementById('nav-home');
+      const navSettings = document.getElementById('nav-settings');
+      const sideHome = document.getElementById('side-nav-home');
+      const sideNew = document.getElementById('side-nav-new');
+      const sideSettings = document.getElementById('side-nav-settings');
+
+      [navHome, navSettings].forEach(el => {
+        if (!el) return;
+        el.classList.remove('accent-text');
+        el.style.color = 'var(--text-muted)';
+      });
+
+      [sideHome, sideNew, sideSettings].forEach(el => {
+        if (!el) return;
+        el.classList.remove('accent-soft-bg', 'accent-text');
+        el.style.color = 'var(--text-muted)';
+      });
+
+      if (tab === 'home') {
+        if (navHome) { navHome.classList.add('accent-text'); navHome.style.color = ''; }
+        if (sideHome) { sideHome.classList.add('accent-soft-bg', 'accent-text'); sideHome.style.color = ''; }
+        renderHome();
+      } else if (tab === 'settings') {
+        if (navSettings) { navSettings.classList.add('accent-text'); navSettings.style.color = ''; }
+        if (sideSettings) { sideSettings.classList.add('accent-soft-bg', 'accent-text'); sideSettings.style.color = ''; }
+        populatePresetCategoryOptions();
+        renderSettingsPresets();
+        updateCloudStatusUI();
+        updateStorageSize();
+      } else if (tab === 'new') {
+        if (sideNew) { sideNew.classList.add('accent-soft-bg', 'accent-text'); sideNew.style.color = ''; }
+        initNewForm();
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // New transaction form
+    function initNewForm() {
+      state.newForm.currency = state.settings.defaultNewCurrency || 'SAR';
+      const amountEl = document.getElementById('new-amount');
+      const noteEl = document.getElementById('new-note');
+      const dateEl = document.getElementById('new-date');
+      const timeEl = document.getElementById('new-time');
+
+      if (amountEl) amountEl.value = '';
+      if (noteEl) noteEl.value = '';
+      if (dateEl) dateEl.value = getTodayDateStr();
+      if (timeEl) timeEl.value = getCurrentTimeStr();
+
+      renderNewPresets();
+      updateNewFormUI();
+    }
+
+    function updateNewFormUI() {
+      const isIncome = state.newForm.type === 'income';
+      const btnExp = document.getElementById('new-type-expense');
+      const btnInc = document.getElementById('new-type-income');
+
+      if (isIncome) {
+        btnInc.className = 'py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 transition-all accent-bg';
+        btnInc.style.color = '#05140c';
+        btnExp.className = 'py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 transition-all';
+        btnExp.style.color = 'var(--text-muted)';
+        btnExp.style.backgroundColor = 'transparent';
+      } else {
+        btnExp.className = 'py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 transition-all';
+        btnExp.style.backgroundColor = 'var(--expense)';
+        btnExp.style.color = '#ffffff';
+        btnInc.className = 'py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 transition-all';
+        btnInc.style.color = 'var(--text-muted)';
+        btnInc.style.backgroundColor = 'transparent';
+      }
+
+      document.querySelectorAll('#new-currency-group button').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.curr === state.newForm.currency);
+      });
+
+      setText('new-amount-label', `Amount (${state.newForm.currency})`);
+
+      const list = CATEGORIES[state.newForm.type];
+      if (!list.some(c => c.name === state.newForm.category)) {
+        state.newForm.category = list[0].name;
+        state.newForm.icon = list[0].icon;
+      }
+
+      const grid = document.getElementById('new-category-grid');
+      grid.innerHTML = '';
+      list.forEach(cat => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `cat-btn py-3.5 px-2 flex flex-col items-center gap-1.5 ${state.newForm.category === cat.name ? 'active' : ''}`;
+        b.innerHTML = `<span class="text-2xl">${cat.icon}</span><span class="text-[11px] font-semibold truncate max-w-full">${cat.name}</span>`;
+        b.onclick = () => {
+          state.newForm.category = cat.name;
+          state.newForm.icon = cat.icon;
+          updateNewFormUI();
+        };
+        grid.appendChild(b);
+      });
+    }
+
+    function saveNewTransaction() {
+      const amountVal = parseFloat(document.getElementById('new-amount').value);
+      if (isNaN(amountVal) || amountVal <= 0) {
+        showToast('Enter a valid amount');
+        return;
+      }
+
+      const newTx = {
+        id: 'tx-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        type: state.newForm.type,
+        amount: amountVal,
+        currency: state.newForm.currency,
+        category: state.newForm.category,
+        icon: state.newForm.icon,
+        note: document.getElementById('new-note').value.trim(),
+        date: document.getElementById('new-date').value || getTodayDateStr(),
+        time: document.getElementById('new-time').value || getCurrentTimeStr()
+      };
+
+      state.transactions.push(newTx);
+      saveState();
+      showToast('Transaction added');
+      switchTab('home');
+    }
+
+    // Edit transaction modal
+    function openEditModal(id) {
+      const tx = state.transactions.find(t => t.id === id);
+      if (!tx) return;
+
+      state.editForm = {
+        id: tx.id,
+        type: tx.type,
+        currency: tx.currency,
+        category: tx.category,
+        icon: tx.icon || '📌'
+      };
+
+      document.getElementById('edit-id').value = tx.id;
+      document.getElementById('edit-amount').value = tx.amount;
+      document.getElementById('edit-note').value = tx.note || '';
+      document.getElementById('edit-date').value = tx.date || getTodayDateStr();
+      document.getElementById('edit-time').value = tx.time || '12:00';
+
+      updateEditModalUI();
+      document.getElementById('edit-modal').classList.add('open');
+    }
+
+    function closeEditModal() {
+      document.getElementById('edit-modal').classList.remove('open');
+    }
+
+    function updateEditModalUI() {
+      const isIncome = state.editForm.type === 'income';
+      const btnExp = document.getElementById('edit-type-expense');
+      const btnInc = document.getElementById('edit-type-income');
+
+      if (isIncome) {
+        btnInc.className = 'py-2.5 rounded-xl text-xs font-bold transition-all accent-bg';
+        btnInc.style.color = '#05140c';
+        btnExp.className = 'py-2.5 rounded-xl text-xs font-bold transition-all';
+        btnExp.style.backgroundColor = 'transparent';
+        btnExp.style.color = 'var(--text-muted)';
+      } else {
+        btnExp.className = 'py-2.5 rounded-xl text-xs font-bold transition-all';
+        btnExp.style.backgroundColor = 'var(--expense)';
+        btnExp.style.color = '#ffffff';
+        btnInc.className = 'py-2.5 rounded-xl text-xs font-bold transition-all';
+        btnInc.style.color = 'var(--text-muted)';
+        btnInc.style.backgroundColor = 'transparent';
+      }
+
+      document.querySelectorAll('#edit-currency-group button').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.curr === state.editForm.currency);
+      });
+
+      const list = CATEGORIES[state.editForm.type];
+      const grid = document.getElementById('edit-category-grid');
+      grid.innerHTML = '';
+      list.forEach(cat => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `cat-btn py-2.5 px-1.5 flex flex-col items-center gap-1 ${state.editForm.category === cat.name ? 'active' : ''}`;
+        b.innerHTML = `<span class="text-xl">${cat.icon}</span><span class="text-[10px] font-semibold truncate max-w-full">${cat.name}</span>`;
+        b.onclick = () => {
+          state.editForm.category = cat.name;
+          state.editForm.icon = cat.icon;
+          updateEditModalUI();
+        };
+        grid.appendChild(b);
+      });
+    }
+
+    function saveEditTransaction() {
+      const idx = state.transactions.findIndex(t => t.id === state.editForm.id);
+      if (idx === -1) return;
+
+      const amountVal = parseFloat(document.getElementById('edit-amount').value);
+      if (isNaN(amountVal) || amountVal <= 0) {
+        showToast('Enter a valid amount');
+        return;
+      }
+
+      state.transactions[idx] = {
+        ...state.transactions[idx],
+        type: state.editForm.type,
+        currency: state.editForm.currency,
+        amount: amountVal,
+        category: state.editForm.category,
+        icon: state.editForm.icon,
+        note: document.getElementById('edit-note').value.trim(),
+        date: document.getElementById('edit-date').value || getTodayDateStr(),
+        time: document.getElementById('edit-time').value || '12:00'
+      };
+
+      saveState();
+      closeEditModal();
+      renderHome();
+      showToast('Changes saved');
+    }
+
+    function deleteEditTransaction() {
+      openConfirm('Delete Transaction?', 'This entry will be permanently removed.', () => {
+        state.transactions = state.transactions.filter(t => t.id !== state.editForm.id);
+        saveState();
+        closeEditModal();
+        renderHome();
+        showToast('Transaction deleted');
+      });
+    }
+
+    // Event bindings
+    function bindEvents() {
+      document.addEventListener('click', async (e) => {
+        try {
+          if (e.target.id === 'edit-modal') {
+            closeEditModal();
+            return;
+          }
+          if (e.target.id === 'confirm-modal') {
+            document.getElementById('confirm-modal').classList.remove('open');
+            confirmCallback = null;
+            return;
+          }
+
+          const btn = e.target.closest('[data-action]');
+          if (!btn) return;
+
+          const action = btn.dataset.action;
+
+          switch (action) {
+            case 'switch-tab':
+              switchTab(btn.dataset.tab);
+              break;
+            case 'set-tx-filter': {
+              state.txFilter = btn.dataset.filter || 'all';
+              state.txVisibleLimit = state.txPageSize;
+              ['all', 'income', 'expense'].forEach((f) => {
+                const fBtn = document.getElementById(`filter-btn-${f}`);
+                if (!fBtn) return;
+                const active = f === state.txFilter;
+                fBtn.classList.toggle('accent-soft-bg', active);
+                fBtn.classList.toggle('accent-text', active);
+                fBtn.style.color = active ? '' : 'var(--text-muted)';
+              });
+              renderHome();
+              break;
+            }
+            case 'load-more-tx':
+              state.txVisibleLimit = (state.txVisibleLimit || state.txPageSize) + state.txPageSize;
+              renderHome();
+              break;
+            case 'set-new-type':
+              state.newForm.type = btn.dataset.type;
+              updateNewFormUI();
+              break;
+            case 'set-new-curr':
+              state.newForm.currency = btn.dataset.curr;
+              updateNewFormUI();
+              break;
+            case 'save-new-tx':
+              saveNewTransaction();
+              break;
+            case 'open-edit':
+              openEditModal(btn.dataset.id);
+              break;
+            case 'close-edit':
+              closeEditModal();
+              break;
+            case 'set-edit-type':
+              state.editForm.type = btn.dataset.type;
+              updateEditModalUI();
+              break;
+            case 'set-edit-curr':
+              state.editForm.currency = btn.dataset.curr;
+              updateEditModalUI();
+              break;
+            case 'save-edit-tx':
+              saveEditTransaction();
+              break;
+            case 'delete-edit-tx':
+              deleteEditTransaction();
+              break;
+            case 'confirm-cancel':
+              document.getElementById('confirm-modal').classList.remove('open');
+              confirmCallback = null;
+              break;
+            case 'confirm-ok':
+              document.getElementById('confirm-modal').classList.remove('open');
+              if (confirmCallback) confirmCallback();
+              confirmCallback = null;
+              break;
+            case 'set-storage-mode':
+              state.storageMode = btn.dataset.mode === 'cloud' ? 'cloud' : 'local';
+              localStorage.setItem(MODE_KEY, state.storageMode);
+              updateCloudStatusUI();
+              if (state.storageMode === 'cloud' && state.cloudUser) {
+                pullCloudToState(true);
+              } else {
+                showToast(state.storageMode === 'cloud' ? 'Cloud mode selected' : 'Local Storage mode active');
+              }
+              renderHome();
+              break;
+            case 'toggle-auth-mode':
+              state.isSignUp = !state.isSignUp;
+              setText('auth-mode-title', state.isSignUp ? 'Create Cloud Account' : 'Sign In to Cloud');
+              setText('btn-submit-auth', state.isSignUp ? 'Sign Up' : 'Sign In');
+              btn.textContent = state.isSignUp ? 'Have an account? Sign In' : 'Need an account? Sign Up';
+              break;
+            case 'submit-auth':
+              handleAuthSubmit();
+              break;
+            case 'admin-create-account':
+              handleAdminCreateAccount();
+              break;
+            case 'admin-update-pin':
+              handleAdminUpdatePin();
+              break;
+            case 'admin-unlock': {
+              const gatePinEl = document.getElementById('admin-gate-pin');
+              const entered = gatePinEl ? gatePinEl.value.trim() : '';
+              if (entered && entered === state.adminPin) {
+                state.adminUnlocked = true;
+                if (gatePinEl) gatePinEl.value = '';
+                await renderAdminView();
+                showToast('Admin View unlocked');
+              } else {
+                showToast('Invalid Admin PIN');
+              }
+              break;
+            }
+            case 'admin-lock':
+              state.adminUnlocked = false;
+              renderAdminView();
+              showToast('Admin View locked');
+              break;
+            case 'admin-refresh-accounts':
+              await loadAdminAccountsData(true);
+              await renderAdminView();
+              break;
+            case 'admin-track-account': {
+              const regInput = document.getElementById('admin-register-uid');
+              const rawVal = regInput ? regInput.value.trim() : '';
+              if (!rawVal) {
+                showToast('Enter a UID or email');
+                return;
+              }
+              const id = rawVal.includes('@') ? identifierToEmail(rawVal) : rawVal;
+              registerKnownAccount({
+                id,
+                username: rawVal.includes('@') ? extractDisplayUsername({ email: id }, rawVal) : rawVal,
+                email: rawVal.includes('@') ? id : ''
+              });
+              state.selectedAdminAccountId = id;
+              if (regInput) regInput.value = '';
+              await renderAdminView();
+              showToast('Account added to Admin list');
+              break;
+            }
+            case 'admin-add-money':
+              await handleAdminAddMoney();
+              break;
+            case 'admin-delete-account':
+              handleAdminDeleteAccount();
+              break;
+            case 'sign-out-cloud':
+              handleSignOut();
+              break;
+            case 'sync-local-to-cloud':
+              if (!state.cloudUser) {
+                showToast('Sign in to Cloud first');
+                return;
+              }
+              pushCurrentStateToCloud(true);
+              break;
+            case 'sync-cloud-to-local':
+              pullCloudToState(true);
+              break;
+            case 'save-firebase-config': {
+              const ta = document.getElementById('firebase-config-input');
+              const parsed = JSON.parse(ta ? ta.value : '{}');
+              if (!parsed || !parsed.apiKey || !parsed.projectId) {
+                showToast('Config needs apiKey & projectId');
+                return;
+              }
+              state.firebaseConfig = parsed;
+              localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(parsed));
+              initFirebase();
+              showToast('Firebase config saved');
+              break;
+            }
+            case 'reset-firebase-config': {
+              state.firebaseConfig = cloneData(DEFAULT_FIREBASE_CONFIG);
+              localStorage.removeItem(FB_CONFIG_KEY);
+              const ta = document.getElementById('firebase-config-input');
+              if (ta) ta.value = JSON.stringify(state.firebaseConfig, null, 2);
+              initFirebase();
+              showToast('Restored default config');
+              break;
+            }
+            case 'set-theme':
+              state.settings.theme = btn.dataset.theme;
+              applyAppearance();
+              saveState();
+              showToast(`Theme: ${btn.dataset.theme}`);
+              break;
+            case 'set-accent':
+              state.settings.accent = btn.dataset.accent;
+              applyAppearance();
+              saveState();
+              showToast('Accent updated');
+              break;
+            case 'add-preset': {
+              const nameEl = document.getElementById('preset-name');
+              const amtEl = document.getElementById('preset-amount');
+              const typeEl = document.getElementById('preset-type');
+              const currEl = document.getElementById('preset-currency');
+              const catEl = document.getElementById('preset-category');
+              const iconEl = document.getElementById('preset-icon');
+
+              const name = nameEl ? nameEl.value.trim() : '';
+              const amount = amtEl ? parseFloat(amtEl.value) : NaN;
+              const type = typeEl ? typeEl.value : 'expense';
+              const currency = currEl ? currEl.value : 'SAR';
+              const category = catEl ? catEl.value : 'Other';
+              const icon = iconEl ? (iconEl.value.trim() || '📌') : '📌';
+
+              if (!name || isNaN(amount) || amount <= 0) {
+                showToast('Enter preset name & valid amount');
+                return;
+              }
+              state.presets.push({ id: 'pre-' + Date.now(), name, type, category, amount, currency, icon });
+              saveState();
+              if (nameEl) nameEl.value = '';
+              if (amtEl) amtEl.value = '';
+              renderSettingsPresets();
+              renderHomePresets();
+              renderNewPresets();
+              showToast('Preset added');
+              break;
+            }
+            case 'reset-presets':
+              openConfirm('Reset Presets?', 'Restore default quick presets? Your recorded transactions will not be affected.', () => {
+                state.presets = cloneData(DEFAULT_PRESETS);
+                saveState();
+                renderSettingsPresets();
+                renderHomePresets();
+                renderNewPresets();
+                showToast('Presets reset to defaults');
+              });
+              break;
+            case 'save-rates': {
+              const sarEl = document.getElementById('setting-rate-sar');
+              const egpEl = document.getElementById('setting-rate-egp');
+              const sar = sarEl ? parseFloat(sarEl.value) : NaN;
+              const egp = egpEl ? parseFloat(egpEl.value) : NaN;
+              if (sar > 0 && egp > 0) {
+                state.settings.rates.sarPerUsd = sar;
+                state.settings.rates.egpPerUsd = egp;
+                saveState();
+                renderHome();
+                showToast('Exchange rates updated');
+              } else {
+                showToast('Enter valid positive rates');
+              }
+              break;
+            }
+            case 'export-json': {
+              const dataStr = JSON.stringify({ transactions: state.transactions, presets: state.presets, settings: state.settings }, null, 2);
+              const blob = new Blob([dataStr], { type: 'application/json' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `money-tracker-v2-backup-${getTodayDateStr()}.json`;
+              a.click();
+              URL.revokeObjectURL(url);
+              showToast('Backup exported');
+              break;
+            }
+            case 'clear-all':
+              openConfirm('Clear All Transactions?', 'This will delete every recorded transaction.', () => {
+                state.transactions = [];
+                saveState();
+                renderHome();
+                showToast('All transactions cleared');
+              });
+              break;
+          }
+        } catch (err) {
+          console.error('Click handler error:', err);
+          showToast('Action error');
+        }
+      });
+
+      const viewCurrSel = document.getElementById('view-currency-select');
+      if (viewCurrSel) {
+        viewCurrSel.onchange = (e) => {
+          state.viewCurrency = e.target.value;
+          renderHome();
+        };
+      }
+
+      const txSearchInput = document.getElementById('tx-search-input');
+      if (txSearchInput) {
+        let searchTimer = null;
+        txSearchInput.addEventListener('input', (e) => {
+          clearTimeout(searchTimer);
+          const val = e.target.value || '';
+          searchTimer = setTimeout(() => {
+            state.txSearch = val;
+            state.txVisibleLimit = state.txPageSize;
+            renderHome();
+          }, 150);
+        });
+      }
+
+      const sideCurrSel = document.getElementById('sidebar-currency-select');
+      if (sideCurrSel) {
+        sideCurrSel.onchange = (e) => {
+          state.viewCurrency = e.target.value;
+          renderHome();
+        };
+      }
+
+      const compactToggle = document.getElementById('setting-compact');
+      if (compactToggle) {
+        compactToggle.onchange = (e) => {
+          state.settings.density = e.target.checked ? 'compact' : 'comfortable';
+          applyAppearance();
+          saveState();
+          showToast(e.target.checked ? 'Compact cards enabled' : 'Comfortable cards enabled');
+        };
+      }
+
+      const showTimeToggle = document.getElementById('setting-show-time');
+      if (showTimeToggle) {
+        showTimeToggle.onchange = (e) => {
+          state.settings.showTime = e.target.checked;
+          saveState();
+          renderHome();
+        };
+      }
+
+      const showOrigToggle = document.getElementById('setting-show-orig');
+      if (showOrigToggle) {
+        showOrigToggle.onchange = (e) => {
+          state.settings.showOrigCurrency = e.target.checked;
+          saveState();
+          renderHome();
+        };
+      }
+
+      const showHomePresetsToggle = document.getElementById('setting-show-home-presets');
+      if (showHomePresetsToggle) {
+        showHomePresetsToggle.onchange = (e) => {
+          state.settings.showHomePresets = e.target.checked;
+          saveState();
+          renderHomePresets();
+        };
+      }
+
+      const presetTypeSel = document.getElementById('preset-type');
+      if (presetTypeSel) {
+        presetTypeSel.onchange = populatePresetCategoryOptions;
+      }
+
+      const defViewCurrSel = document.getElementById('setting-default-view-curr');
+      if (defViewCurrSel) {
+        defViewCurrSel.onchange = (e) => {
+          state.settings.defaultViewCurrency = e.target.value;
+          state.viewCurrency = e.target.value;
+          saveState();
+          renderHome();
+          showToast('Default display updated');
+        };
+      }
+
+      const defNewCurrSel = document.getElementById('setting-default-new-curr');
+      if (defNewCurrSel) {
+        defNewCurrSel.onchange = (e) => {
+          state.settings.defaultNewCurrency = e.target.value;
+          saveState();
+          showToast('Default currency updated');
+        };
+      }
+
+      const rememberMeToggle = document.getElementById('auth-remember-me');
+      if (rememberMeToggle) {
+        rememberMeToggle.onchange = async (e) => {
+          state.rememberMe = Boolean(e.target.checked);
+          try {
+            localStorage.setItem(REMEMBER_ME_KEY, String(state.rememberMe));
+          } catch (_) {}
+          try {
+            await applyAuthPersistence(state.rememberMe);
+          } catch (err) {
+            console.error('Persistence update error:', err);
+          }
+          showToast(state.rememberMe ? 'Remember me enabled' : 'Session-only sign-in enabled');
+        };
+      }
+
+      const importInput = document.getElementById('input-import-json');
+      if (importInput) {
+        importInput.onchange = (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            try {
+              const imported = JSON.parse(ev.target.result);
+              if (!Array.isArray(imported.transactions)) {
+                showToast('Invalid backup file');
+                return;
+              }
+              state.transactions = imported.transactions;
+              if (Array.isArray(imported.presets) && imported.presets.length > 0) {
+                state.presets = imported.presets;
+              }
+              if (imported.settings) {
+                state.settings = {
+                  ...cloneData(DEFAULT_SETTINGS),
+                  ...imported.settings,
+                  rates: { ...DEFAULT_SETTINGS.rates, ...(imported.settings.rates || {}) }
+                };
+              }
+              saveState();
+              applyAppearance();
+              renderHome();
+              renderSettingsPresets();
+              renderNewPresets();
+              showToast('Data imported');
+            } catch (_) {
+              showToast('Could not parse JSON');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        };
+      }
+    }
+
+    // Boot sequence
+    document.addEventListener('DOMContentLoaded', () => {
+      try {
+        loadFirebaseConfig();
+        loadState();
+        applyAppearance();
+        bindEvents();
+        populatePresetCategoryOptions();
+        renderHome();
+        renderNewPresets();
+        renderSettingsPresets();
+        updateStorageSize();
+        initFirebase();
+      } catch (err) {
+        console.error('Initialization error:', err);
+      }
+    });
+  </script>
+</body>
+</html>
